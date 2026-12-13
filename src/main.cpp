@@ -55,7 +55,10 @@ public:
 class Window : public QWidget {
     QSettings settings{"CamView","CamView"};
     QWidget top, bottom;
-    TerminalCombo profiles, theme;
+    TerminalCombo profiles;
+    QPushButton themeButton{"主题"};
+    QMenu themeMenu;
+
     QPushButton storeButton{"保存"}, removeButton{"删除"};
     QVariantMap saved;
     QLabel feedback;
@@ -94,7 +97,7 @@ class Window : public QWidget {
         auto values=current();
         for (auto it=values.cbegin();it!=values.cend();++it)
             settings.setValue(it.key(),it.value());
-        settings.setValue("theme",theme.currentText());
+        settings.setValue("theme",preview.theme->name);
         settings.setValue("profile",profiles.currentData().toString());
         settings.sync();
     }
@@ -169,7 +172,16 @@ class Window : public QWidget {
         writeProfiles(next,{});
     }
     void applyTheme() {
-        preview.theme=&themes.at(theme.currentIndex());
+        themeButton.setToolTip("切换主题 · "+preview.theme->name);
+        QImage icon(":/theme.svg");
+        if (icon.isNull()) icon.load(":/theme.png");
+        auto pix=QPixmap::fromImage(icon);
+        QPainter painter(&pix);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(pix.rect(),QColor(preview.theme->accent));
+        painter.end();
+        themeButton.setIcon(QIcon(pix));
+        themeButton.setIconSize(QSize(19,19));
         preview.theme->apply();
         preview.update();
     }
@@ -307,10 +319,24 @@ public:
         row->addWidget(&storeButton);
         row->addWidget(&removeButton);
         row->addSpacing(8);
-        for (const auto &t:themes) theme.addItem(t.name);
-        theme.setCurrentText(settings.value("theme").toString());
-        theme.setToolTip("界面主题");
-        row->addWidget(&theme);
+        themeButton.setMenu(&themeMenu);
+        auto group=new QActionGroup(this);
+        auto selected=settings.value("theme",themes.first().name).toString();
+        for (const auto &t:themes) {
+            auto item=themeMenu.addAction(t.name);
+            item->setCheckable(true);
+            group->addAction(item);
+            if (t.name==selected) {
+                item->setChecked(true);
+                preview.theme=&t;
+            }
+            connect(item,&QAction::triggered,this,[this,choice=&t]{
+                preview.theme=choice;
+                applyTheme();
+                save();
+            });
+        }
+        row->addWidget(&themeButton);
         auto controls=new QHBoxLayout;
         stack->addLayout(controls);
         controls->setContentsMargins(16,13,16,13);
@@ -379,7 +405,7 @@ public:
         applyTheme();
         notice.setSingleShot(true);
         connect(&notice,&QTimer::timeout,&feedback,&QLabel::clear);
-        connect(&theme,&QComboBox::currentIndexChanged,this,[this]{applyTheme(); save();});
+
         connect(&profiles,&QComboBox::currentIndexChanged,this,&Window::selectProfile);
         connect(&storeButton,&QPushButton::clicked,this,&Window::storeProfile);
         connect(&removeButton,&QPushButton::clicked,this,&Window::removeProfile);
@@ -421,9 +447,3 @@ int main(int argc,char **argv) {
     if (!app.arguments().contains("--smoke") && !app.arguments().contains("--probe")) window.show();
     return app.exec();
 }
-
-
-
-
-
-

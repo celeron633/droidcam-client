@@ -42,6 +42,11 @@ struct Theme {
             QPushButton#action[online="true"] {background:%9;border-color:%9;}
             QPushButton:hover,QPushButton:focus,QPushButton#action:hover {
                 color:%7;border-color:%7;background:%8;}
+            QPushButton::menu-indicator {width:0;height:0;}
+            QMenu {background:%2;color:%5;border:1px solid %4;padding:4px;}
+            QMenu::item {padding:6px 18px 6px 28px;}
+            QMenu::item:selected {background:%8;color:%7;}
+            QMenu::separator {height:1px;background:%4;margin:4px;}
             QPushButton:pressed {background:%5;color:%1;}
             QCheckBox {spacing:7px;}
             QCheckBox:hover {color:%7;}
