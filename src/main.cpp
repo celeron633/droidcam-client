@@ -2,6 +2,7 @@
 #include <QtWidgets>
 #include "stream.h"
 #include "theme.h"
+#include "capture.h"
 
 class Preview : public QWidget {
 public:
@@ -56,9 +57,10 @@ class Window : public QWidget {
     QSettings settings{"CamView","CamView"};
     QWidget top, bottom;
     TerminalCombo profiles;
-    QPushButton themeButton{"主题"};
-    QMenu themeMenu;
+    QPushButton themeButton{"主题"}, snapshot{"截图"}, folders{"文件"};
+    QMenu themeMenu, fileMenu;
 
+    Capture capture;
     QPushButton storeButton{"保存"}, removeButton{"删除"};
     QVariantMap saved;
     QLabel feedback;
@@ -185,6 +187,54 @@ class Window : public QWidget {
         preview.theme->apply();
         preview.update();
     }
+    QString folder(bool video) const {
+        auto base=QStandardPaths::writableLocation(video?QStandardPaths::MoviesLocation:QStandardPaths::PicturesLocation);
+        if (base.isEmpty()) base=QDir::homePath();
+        return settings.value(video?"videoDir":"imageDir",base+"/CamView").toString();
+    }
+    void updateCapture() {
+        bool live=!preview.picture.isNull();
+        snapshot.setEnabled(live);
+    }
+    void setupCapture() {
+        capture.result=[this](QString msg,QString details,bool ok){
+            updateCapture();
+            feedback.setToolTip(Qt::convertFromPlainText(details));
+            flash(msg);
+            if (!ok) {
+                auto box=new QMessageBox(QMessageBox::Warning,msg,msg,QMessageBox::Ok,this);
+                box->setTextFormat(Qt::PlainText);
+                box->setInformativeText(details);
+                box->setAttribute(Qt::WA_DeleteOnClose);
+                box->open();
+            }
+        };
+        snapshot.setToolTip("保存当前原始画面为 PNG (F8)");
+        folders.setToolTip("打开或更改保存目录");
+        connect(&snapshot,&QPushButton::clicked,this,[this]{
+            capture.snapshot(preview.picture,folder(false));
+        });
+        new QShortcut(Qt::Key_F8,this,[this]{snapshot.click();});
+        folders.setMenu(&fileMenu);
+        for (bool video:{false}) {
+            const QString type=video?"录像":"截图";
+            if (video) fileMenu.addSeparator();
+            fileMenu.addAction("打开"+type+"目录",this,[this,video]{
+                auto dir=folder(video);
+                if (!QDir().mkpath(dir) || !QDesktopServices::openUrl(QUrl::fromLocalFile(dir)))
+                    flash("无法打开目录");
+            });
+            fileMenu.addAction("更改"+type+"目录…",this,[this,video,type]{
+                auto dir=QFileDialog::getExistingDirectory(this,"选择"+type+"目录",folder(video),
+                    QFileDialog::ShowDirsOnly|QFileDialog::DontUseNativeDialog);
+                if (!dir.isEmpty()) {
+                    settings.setValue(video?"videoDir":"imageDir",dir);
+                    settings.sync();
+                    flash("已更新保存目录");
+                }
+            });
+        }
+    }
     void refresh(QWidget &widget) {
         widget.style()->unpolish(&widget);
         widget.style()->polish(&widget);
@@ -206,6 +256,7 @@ class Window : public QWidget {
             stream=nullptr;
         }
         preview.picture={};
+        updateCapture();
         preview.update();
     }
     void setActive(bool on) {
@@ -250,6 +301,7 @@ class Window : public QWidget {
             preview.update();
             if (!stats.isActive()) {
                 state("LIVE");
+                updateCapture();
                 frames=0;
                 elapsed.start();
                 stats.start(1000);
@@ -377,15 +429,17 @@ public:
         bottom.setObjectName("footer");
         bottom.setAttribute(Qt::WA_StyledBackground);
         bar->setContentsMargins(16,9,16,9);
-        bar->setSpacing(16);
+        bar->setSpacing(9);
         info.setObjectName("metrics");
         bar->addWidget(&info);
-        feedback.setMinimumWidth(128);
-        bar->addWidget(&feedback);
-        bar->addStretch();
+        feedback.setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        bar->addWidget(&feedback,1);
         bar->addWidget(&retry);
         bar->addWidget(&mirror);
+        bar->addWidget(&snapshot);
+        bar->addWidget(&folders);
         bar->addWidget(&full);
+        setupCapture();
         retry.setChecked(settings.value("retry",false).toBool());
         preview.mirror=settings.value("mirror",false).toBool();
         mirror.setChecked(preview.mirror);
