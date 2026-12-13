@@ -1,0 +1,56 @@
+name: Windows x64
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Qt
+        id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Install FFmpeg and Ninja
+        run: >-
+          python -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0 ninja==1.11.1.4
+
+      - name: Build and deploy
+        shell: cmd
+        env:
+          QTDIR: ${{ steps.qt.outputs.qt-root-dir }}
+        run: call build.cmd -DCAMVIEW_TESTS=ON
+
+      - name: Verify package and run tests
+        shell: cmd
+        run: |
+          set "PATH=%CD%\dist;%PATH%"
+          if not exist dist\platforms\qwindows.dll exit /b 1
+          if not exist dist\imageformats\qjpeg.dll exit /b 1
+          if not exist dist\msvcp140.dll exit /b 1
+          build\check_capture.exe dist\ffmpeg.exe || exit /b 1
+          python tests\test_stream.py || exit /b 1
+          copy /y LICENSE dist\LICENSE || exit /b 1
+          copy /y README.md dist\README.md || exit /b 1
+
+      - name: Upload CamView for Windows
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: CamView-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

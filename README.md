@@ -8,6 +8,12 @@ CamView 是独立开发的非官方客户端，使用 C++17 和 Qt 6。支持预
 
 *截图中的分形图案来自本机发送的测试视频流。连接手机时，请使用 DroidCam 显示的地址。*
 
+## 下载 Windows x64 版
+
+打开 [GitHub Actions · Windows x64](https://github.com/celeron633/droidcam-client/actions/workflows/windows.yml)，选择一次成功的构建，在页面底部的 **Artifacts** 中下载 **CamView-Windows-x64**。登录 GitHub 后可以下载，构建产物保留 30 天。解压整个 ZIP，再运行 `CamView.exe`。
+
+推送代码、提交 Pull Request 或手动运行工作流都会触发构建。工作流使用 Windows Server 2022、Qt 6.8.3 和 MSVC，验证截图、录像及三种视频编码后才上传程序。
+
 ## 快速开始
 
 1. 在手机上打开 DroidCam，让手机和电脑接入互通的局域网。iPhone 需要允许应用访问本地网络，使用时请保持应用在前台。
@@ -43,7 +49,7 @@ CamView 是独立开发的非官方客户端，使用 C++17 和 Qt 6。支持预
 
 ## 从源码编译
 
-使用 Windows x64、带 C++ 桌面开发工具和 Windows SDK 的 Visual Studio、CMake 3.22+、Ninja 和 Qt 6 的 MSVC x64 套件。已验证 Qt 6.10.3，需包含 Widgets、Network 和 JPEG 图像插件。
+使用 Windows x64、带 C++ 桌面开发工具和 Windows SDK 的 Visual Studio、CMake 3.22+、Ninja 和 Qt 6 的 MSVC x64 套件。Qt 6.8 或更高版本，已在本地验证 Qt 6.10.3，需包含 Widgets、Network 和 JPEG 图像插件。
 
 在 **x64 Native Tools Command Prompt for VS** 中进入项目根目录，按实际安装位置修改以下路径。
 
@@ -54,7 +60,7 @@ build.cmd
 dist\CamView.exe
 ```
 
-- 脚本通过 CMake 和 Ninja 编译 Release 版本，再用 `windeployqt` 部署 Qt 组件。移动客户端时请保留整个 `dist` 目录。目标电脑需有对应的 MSVC x64 运行库。
+- 脚本通过 CMake 和 Ninja 编译 Release 版本，再用 `windeployqt` 部署 Qt 组件。移动客户端时请保留整个 `dist` 目录。脚本会尝试从 Visual Studio 复制 MSVC x64 运行库。
 - 未指定 `FFMPEG_EXE` 时，脚本尝试使用 Python 包 `imageio-ffmpeg` 提供的程序。没有 `ffmpeg.exe` 时只能使用 MJPEG 预览和截图，不能录像。
 - 图标已包含在源码中。仅在修改 `res/CamView.svg` 后才需要安装 Node.js 和 `sharp`，运行 `node tools/icon.cjs` 重新生成多尺寸 ICO。
 
@@ -80,6 +86,26 @@ dist\CamView.exe --probe 192.0.2.10 4747 avc 1280x720 > probe.log
 | 连接被拒绝或立即断开 | 检查端口、手机应用是否在前台，以及是否有其他客户端占用。 |
 | 连接超时 | 检查手机的本地网络权限，以及路由器是否启用了客户端隔离。 |
 | 已收到数据但没有画面 | 尝试降低分辨率或切换到 MJPEG，检查 `ffmpeg.exe` 是否与客户端在同一目录。 |
+
+### 本地运行截图和录像测试
+
+在项目根目录打开 cmd，配置 Qt 和 FFmpeg 后执行以下命令。测试使用临时目录，验证 PNG 像素、MP4 正常停止和退出时的保存，以及录像回放。
+
+```bat
+build.cmd -DCAMVIEW_TESTS=ON
+set "PATH=%CD%\dist;%PATH%"
+build\check_capture.exe dist\ffmpeg.exe
+```
+
+## 项目结构
+
+| 目录 | 内容 |
+| --- | --- |
+| `src/` | Qt 界面、视频接收、主题与截图录像 |
+| `res/` | 应用图标、调色板 SVG 和 Windows 资源 |
+| `tests/` | 视频流和文件保存测试 |
+| `tools/` | 图标生成脚本 |
+| `docs/screenshots/` | 界面截图 |
 
 ## 致谢与许可
 
