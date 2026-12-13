@@ -57,10 +57,11 @@ class Window : public QWidget {
     QSettings settings{"CamView","CamView"};
     QWidget top, bottom;
     TerminalCombo profiles;
-    QPushButton themeButton{"主题"}, snapshot{"截图"}, folders{"文件"};
+    QPushButton themeButton{"主题"}, snapshot{"截图"}, record{"录像"}, folders{"文件"};
     QMenu themeMenu, fileMenu;
 
     Capture capture;
+    QTimer recTimer;
     QPushButton storeButton{"保存"}, removeButton{"删除"};
     QVariantMap saved;
     QLabel feedback;
@@ -73,6 +74,7 @@ class Window : public QWidget {
     QPushButton action{"连接"}, full{"F11  全屏"};
     QLabel status, info;
     Preview preview;
+    QLabel recBadge{&preview};
     Stream *stream = nullptr;
     QTimer reconnect, stats;
     QElapsedTimer elapsed;
@@ -195,8 +197,25 @@ class Window : public QWidget {
     void updateCapture() {
         bool live=!preview.picture.isNull();
         snapshot.setEnabled(live);
+        record.setEnabled(capture.recording() || (live && !capture.busy()));
+        record.setText(capture.recording()?"停止":capture.busy()?"收尾中":"录像");
+        record.setProperty("recording",capture.recording());
+        refresh(record);
+        recBadge.setVisible(capture.recording());
+        if (capture.recording()) {
+            recBadge.setText("REC  00:00");
+            recBadge.adjustSize();
+            recTimer.start(500);
+        } else recTimer.stop();
     }
     void setupCapture() {
+        recBadge.setStyleSheet("background:#b82540;color:white;font:bold 11pt Consolas;padding:4px 8px;");
+        recBadge.move(12,12);
+        recBadge.setAttribute(Qt::WA_TransparentForMouseEvents);
+        connect(&recTimer,&QTimer::timeout,this,[this]{
+            recBadge.setText("REC  "+capture.duration());
+            recBadge.adjustSize();
+        });
         capture.result=[this](QString msg,QString details,bool ok){
             updateCapture();
             feedback.setToolTip(Qt::convertFromPlainText(details));
@@ -210,13 +229,20 @@ class Window : public QWidget {
             }
         };
         snapshot.setToolTip("保存当前原始画面为 PNG (F8)");
+        record.setToolTip("开始或停止 MP4 录像 (F9)");
         folders.setToolTip("打开或更改保存目录");
         connect(&snapshot,&QPushButton::clicked,this,[this]{
             capture.snapshot(preview.picture,folder(false));
         });
+        connect(&record,&QPushButton::clicked,this,[this]{
+            if (capture.recording()) capture.stop();
+            else capture.start(preview.picture,folder(true),Stream::executable());
+            updateCapture();
+        });
         new QShortcut(Qt::Key_F8,this,[this]{snapshot.click();});
+        new QShortcut(Qt::Key_F9,this,[this]{record.click();});
         folders.setMenu(&fileMenu);
-        for (bool video:{false}) {
+        for (bool video:{false,true}) {
             const QString type=video?"录像":"截图";
             if (video) fileMenu.addSeparator();
             fileMenu.addAction("打开"+type+"目录",this,[this,video]{
@@ -248,6 +274,7 @@ class Window : public QWidget {
         preview.update();
     }
     void clearStream() {
+        capture.stop();
         stats.stop();
         info.setText("-- × --    -- FPS");
         if (stream) {
@@ -297,6 +324,9 @@ class Window : public QWidget {
             reconnect.start(3000);
         };
         stream->frame=[this](QImage image) {
+            bool wasRecording=capture.recording();
+            capture.append(image);
+            if (wasRecording && !capture.recording()) updateCapture();
             preview.picture=std::move(image);
             preview.update();
             if (!stats.isActive()) {
@@ -437,6 +467,7 @@ public:
         bar->addWidget(&retry);
         bar->addWidget(&mirror);
         bar->addWidget(&snapshot);
+        bar->addWidget(&record);
         bar->addWidget(&folders);
         bar->addWidget(&full);
         setupCapture();
@@ -488,7 +519,17 @@ public:
             QTimer::singleShot(0,this,&Window::start);
         }
     }
-    ~Window() override { save(); clearStream(); }
+    void closeEvent(QCloseEvent *event) override {
+        if (capture.busy()) {
+            capture.finish();
+            if (auto message=findChild<QMessageBox*>(); message && message->isVisible()) {
+                event->ignore();
+                return;
+            }
+        }
+        QWidget::closeEvent(event);
+    }
+    ~Window() override { save(); clearStream(); capture.finish(); }
 };
 
 int main(int argc,char **argv) {
