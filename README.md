@@ -1,0 +1,85 @@
+# <img src="CamView.svg" width="36" alt=""> CamView
+
+**在 Windows 上直接预览手机的 DroidCam 画面。** 在同一局域网内输入手机 IP 和端口即可连接，无需安装 OBS、虚拟摄像头驱动或后台服务。客户端以普通用户权限运行。
+
+CamView 是独立开发的非官方客户端，使用 C++17 和 Qt 6。当前只接收视频，不接收音频、不录制，也不向其他应用提供系统摄像头。
+
+![CamView 实时预览，Midnight Cyan 主题，1280 × 720 MJPEG](docs/screenshots/preview.png)
+
+*截图中的分形图案来自本机发送的测试视频流。连接手机时，请使用 DroidCam 显示的地址。*
+
+## 快速开始
+
+1. 在手机上打开 DroidCam，让手机和电脑接入互通的局域网。iPhone 需要允许应用访问本地网络，使用时请保持应用在前台。
+2. 运行 `CamView.exe`。如果从源码开始，请先按下方的[编译说明](#从源码编译)生成 `dist` 目录。
+3. 填写手机显示的 IP 和端口（默认 `4747`），首次连接建议选 **1280×720、H.264**。
+4. 点击 **连接**。左上角显示 `LIVE` 后，底栏会显示实际解码分辨率、编码和帧率。更换设备或视频参数前先断开。
+
+| 连接设置 · Phosphor Green | 切换配置 · Paper Light |
+| :---: | :---: |
+| [![连接设置](docs/screenshots/connection.png)](docs/screenshots/connection.png) | [![切换配置](docs/screenshots/profiles.png)](docs/screenshots/profiles.png) |
+
+## 日常使用
+
+- **保存配置**　按 `Ctrl+S` 或点击「保存」，为 IP、端口、分辨率、编码、镜像和自动重连选项命名。断开后从顶部下拉框切换。修改参数会切回「自定义」，保存为同名配置时会提示确认覆盖。
+- **全屏与镜像**　双击画面或按 `F11` 切换全屏，按 `Esc` 退出。镜像只影响本地显示。
+- **自动重连**　勾选后，掉线时每隔 3 秒重试。点击「断开」停止重试。
+- **主题**　右上角可选 Phosphor Green、Amber CRT、DOS Blue、Midnight Cyan 和 Paper Light。主题和上次使用的参数会自动保留。
+
+### 视频与网络
+
+| 编码 | 最高可选分辨率 | 解码方式 |
+| --- | --- | --- |
+| H.264 / AVC | 3840×2160 | FFmpeg |
+| H.265 / HEVC | 3840×2160 | FFmpeg |
+| MJPEG | 1920×1080 | Qt JPEG 插件 |
+
+实际分辨率、编码和帧率取决于手机及 DroidCam 版本。已在 iPhone 上验证 H.264 720p 预览，三种编码均有本机回环测试。
+
+客户端使用 DroidCam v5 视频协议，主动向指定地址建立 TCP 连接，不监听入站端口。视频未加密，请在可信局域网内使用。偏好和命名配置存储在当前用户的注册表项 `HKEY_CURRENT_USER\Software\CamView\CamView`。
+
+## 从源码编译
+
+使用 Windows x64、带 C++ 桌面开发工具和 Windows SDK 的 Visual Studio、CMake 3.22+、Ninja 和 Qt 6 的 MSVC x64 套件。已验证 Qt 6.10.3，需包含 Widgets、Network 和 JPEG 图像插件。
+
+在 **x64 Native Tools Command Prompt for VS** 中进入项目根目录，按实际安装位置修改以下路径。
+
+```bat
+set "QTDIR=C:\Qt\6.10.3\msvc2022_64"
+set "FFMPEG_EXE=C:\ffmpeg\bin\ffmpeg.exe"
+build.cmd
+dist\CamView.exe
+```
+
+- 脚本通过 CMake 和 Ninja 编译 Release 版本，再用 `windeployqt` 部署 Qt 组件。移动客户端时请保留整个 `dist` 目录。目标电脑需有对应的 MSVC x64 运行库。
+- 未指定 `FFMPEG_EXE` 时，脚本尝试使用 Python 包 `imageio-ffmpeg` 提供的程序。没有 `ffmpeg.exe` 时只能使用 MJPEG。
+- 图标已包含在源码中。仅在修改 `CamView.svg` 后才需要安装 Node.js 和 `sharp`，运行 `node icon.cjs` 重新生成多尺寸 ICO。
+
+## 测试与诊断
+
+编译后运行下列命令。回环测试不需要手机，要求 Python 3 和带有 `mjpeg`、`libx264`、`libx265` 编码器的 FFmpeg。
+
+```bat
+python test_stream.py
+```
+
+可以从命令行直接连接，也可以无窗口检查视频流。将示例地址换成手机 IP。编码参数为 `avc`、`hevc` 或 `jpg`。
+
+```bat
+dist\CamView.exe --connect 192.0.2.10 4747 avc 1280x720
+dist\CamView.exe --probe 192.0.2.10 4747 avc 1280x720 > probe.log
+```
+
+`--probe` 输出四组解码统计后退出，成功时退出码为 0，不修改已保存的偏好。
+
+| 现象 | 建议 |
+| --- | --- |
+| 连接被拒绝或立即断开 | 检查端口、手机应用是否在前台，以及是否有其他客户端占用。 |
+| 连接超时 | 检查手机的本地网络权限，以及路由器是否启用了客户端隔离。 |
+| 已收到数据但没有画面 | 尝试降低分辨率或切换到 MJPEG，检查 `ffmpeg.exe` 是否与客户端在同一目录。 |
+
+## 致谢与许可
+
+视频请求和帧格式参考 DEV47APPS 的 [DroidCam OBS Plugin](https://github.com/dev47apps/droidcam-obs-plugin)。终端风格界面与配色参考 EasyTunnel GUI。
+
+CamView 源代码采用 [GNU General Public License v2.0](LICENSE)（`GPL-2.0-only`）。Qt 和 FFmpeg 是独立的第三方组件，各自适用其发行版本的许可。

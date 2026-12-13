@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>CamView</title>
+<rect x="16" y="16" width="480" height="480" rx="104" fill="#091d18" stroke="#417f62" stroke-width="16"/>
+<path d="M83 160V84h78m190 0h78v76M83 352v76h78m190 0h78v-76" fill="none" stroke="#87ffc0" stroke-width="30" stroke-linejoin="round"/>
+<path d="M355 222l64-42v152l-64-42z" fill="#63dbed" stroke="#63dbed" stroke-width="18" stroke-linejoin="round"/>
+<rect x="96" y="156" width="232" height="200" rx="35" fill="#69f6a5"/>
+<circle cx="212" cy="256" r="71" fill="#091d18"/>
+<circle cx="212" cy="256" r="40" fill="#27875b"/>
+<circle cx="197" cy="241" r="17" fill="#dbfff0"/>
+</svg>
