@@ -5,7 +5,7 @@ import subprocess
 import time
 from pathlib import Path
 
-dist = Path(__file__).resolve().parent / "dist"
+dist = Path(__file__).resolve().parents[1] / "dist"
 
 
 def check(fmt, encoder, mux):

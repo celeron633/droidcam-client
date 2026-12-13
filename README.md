@@ -1,4 +1,4 @@
-# <img src="CamView.svg" width="36" alt=""> CamView
+# <img src="res/CamView.svg" width="36" alt=""> CamView
 
 **在 Windows 上直接预览手机的 DroidCam 画面。** 在同一局域网内输入手机 IP 和端口即可连接，无需安装 OBS、虚拟摄像头驱动或后台服务。客户端以普通用户权限运行。
 
@@ -53,14 +53,14 @@ dist\CamView.exe
 
 - 脚本通过 CMake 和 Ninja 编译 Release 版本，再用 `windeployqt` 部署 Qt 组件。移动客户端时请保留整个 `dist` 目录。目标电脑需有对应的 MSVC x64 运行库。
 - 未指定 `FFMPEG_EXE` 时，脚本尝试使用 Python 包 `imageio-ffmpeg` 提供的程序。没有 `ffmpeg.exe` 时只能使用 MJPEG。
-- 图标已包含在源码中。仅在修改 `CamView.svg` 后才需要安装 Node.js 和 `sharp`，运行 `node icon.cjs` 重新生成多尺寸 ICO。
+- 图标已包含在源码中。仅在修改 `res/CamView.svg` 后才需要安装 Node.js 和 `sharp`，运行 `node tools/icon.cjs` 重新生成多尺寸 ICO。
 
 ## 测试与诊断
 
 编译后运行下列命令。回环测试不需要手机，要求 Python 3 和带有 `mjpeg`、`libx264`、`libx265` 编码器的 FFmpeg。
 
 ```bat
-python test_stream.py
+python tests/test_stream.py
 ```
 
 可以从命令行直接连接，也可以无窗口检查视频流。将示例地址换成手机 IP。编码参数为 `avc`、`hevc` 或 `jpg`。

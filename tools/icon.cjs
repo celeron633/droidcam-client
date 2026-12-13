@@ -2,6 +2,7 @@
 const sharp = require('sharp');
 const fs = require('fs');
 async function build() {
+    process.chdir(require('path').join(__dirname, '..', 'res'));
     const sizes = [16,20,24,32,40,48,64,96,128,256];
     const header = Buffer.alloc(6+16*sizes.length);
     header.writeUInt16LE(1,2);
